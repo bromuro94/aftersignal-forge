@@ -76,7 +76,7 @@ app:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
-  id: ari:cloud:ecosystem::app/REPLACE_WITH_FORGE_REGISTER_ID
+  id: ari:cloud:ecosystem::app/783ff238-d163-4afd-b66d-1547047e55db
   compatibility:
     jira:
       required: true
