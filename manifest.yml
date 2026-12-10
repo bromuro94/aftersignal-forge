@@ -1,0 +1,84 @@
+# AfterSignal for Jira & Confluence — Codegeist 2026 entry.
+# Proof-of-life succession: if an owner goes silent, ownership of their open
+# issues and pages escalates and finally transfers to a chosen successor.
+# NOTE: app.id is assigned by `forge register` (Ivan's Atlassian account).
+modules:
+  jira:issuePanel:
+    - key: aftersignal-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: AfterSignal succession
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:globalPage:
+    - key: aftersignal-jira-global
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: AfterSignal
+      route: aftersignal
+  confluence:globalPage:
+    - key: aftersignal-confluence-global
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: AfterSignal
+      route: aftersignal
+  macro:
+    - key: aftersignal-macro
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: AfterSignal succession status
+      description: Shows team succession policies, silence clocks and audit trail.
+  scheduledTrigger:
+    - key: aftersignal-hourly-sweep
+      function: sweep-fn
+      interval: hour
+  trigger:
+    - key: aftersignal-heartbeat-events
+      function: events-fn
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:assigned:issue
+        - avi:jira:commented:issue
+        - avi:confluence:updated:page
+        - avi:confluence:created:page
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: sweep-fn
+      handler: index.sweep
+    - key: events-fn
+      handler: index.onProductEvent
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:page:confluence
+    - write:page:confluence
+    - read:confluence-props
+    - write:confluence-props
+    - read:confluence-user
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/REPLACE_WITH_FORGE_REGISTER_ID
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
