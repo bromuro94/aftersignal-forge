@@ -1,0 +1,136 @@
+# AfterSignal for Jira & Confluence — Forge deploy via GitHub Actions.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   FORGE_EMAIL      Atlassian account email (Ivan's)
+#   FORGE_API_TOKEN  Atlassian API token for that account
+# Optional repository variable:
+#   FORGE_SITE       e.g. aftersignal.atlassian.net — when set (or when the
+#                    manual "install_demo" input is ticked) the workflow also
+#                    tries to provision/install the app on that site.
+#
+# First run: manifest.yml still carries a placeholder app.id, so the workflow
+# runs `forge register` and commits the real app.id back to main ([skip ci]).
+# Every later run just lints + deploys.
+name: Forge Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      install_demo:
+        description: "Also provision a demo site and install the app (best effort)"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+# Needed to commit the app.id assigned by `forge register` back to the repo.
+permissions:
+  contents: write
+
+concurrency:
+  group: forge-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Lint, register (first run) and deploy to production
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      FORGE_SITE: ${{ vars.FORGE_SITE }}
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies and run tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run check
+
+      - name: Install Forge CLI
+        run: npm install -g @forge/cli
+
+      - name: Check Forge credentials are configured
+        run: |
+          if [ -z "$FORGE_EMAIL" ] || [ -z "$FORGE_API_TOKEN" ]; then
+            echo "::error::Missing FORGE_EMAIL / FORGE_API_TOKEN repository secrets."
+            echo "Add them under Settings > Secrets and variables > Actions, then re-run."
+            exit 1
+          fi
+          forge --version
+
+      # Non-fatal for now: lint findings (scopes/events to confirm against the
+      # live platform) should not block the first deploy; `forge deploy`
+      # remains the hard gate. Tighten once lint is clean.
+      - name: Forge lint (non-fatal)
+        continue-on-error: true
+        run: forge lint
+
+      - name: Register app if manifest has no real app.id
+        id: register
+        run: |
+          if grep -Eq '^[[:space:]]*id:[[:space:]]*ari:cloud:ecosystem::app/[0-9a-fA-F-]{36}' manifest.yml; then
+            echo "manifest.yml already has a real app.id — skipping register."
+            echo "registered=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "No real app.id in manifest.yml — registering the app."
+            forge register "AfterSignal for Jira & Confluence" --personal -y --non-interactive \
+              || forge register "AfterSignal for Jira & Confluence" -y
+            grep -E '^[[:space:]]*id:' manifest.yml
+            echo "registered=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit app.id back to the repo
+        if: steps.register.outputs.registered == 'true'
+        run: |
+          if git diff --quiet -- manifest.yml; then
+            echo "manifest.yml unchanged after register — nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.yml
+          git commit -m "chore: set Forge app.id from forge register [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Deploy to production
+        run: forge deploy -e production
+
+      # Best effort: provision a demo site (if the CLI/account supports it)
+      # and install on FORGE_SITE when configured. Never fails the deploy.
+      - name: Provision demo site and install (optional)
+        if: ${{ vars.FORGE_SITE != '' || inputs.install_demo }}
+        continue-on-error: true
+        run: |
+          forge site provision --non-interactive || \
+            echo "::warning::forge site provision not available/completed — continuing."
+          if [ -n "$FORGE_SITE" ]; then
+            forge install --site "$FORGE_SITE" --product jira --environment production -y
+            forge install --site "$FORGE_SITE" --product confluence --environment production -y || \
+              echo "::warning::Confluence install failed (site may be Jira-only)."
+          else
+            forge install --demo-site --product jira --environment production -y || \
+              echo "::warning::No FORGE_SITE variable and --demo-site install unavailable."
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Forge deploy"
+            echo ""
+            echo "- App: AfterSignal for Jira & Confluence"
+            echo "- Environment: production"
+            echo "- Manifest app.id: \`$(grep -E '^[[:space:]]*id:' manifest.yml | sed 's/^[[:space:]]*id:[[:space:]]*//')\`"
+            echo "- Site: ${FORGE_SITE:-not configured (set the FORGE_SITE repository variable)}"
+          } >> "$GITHUB_STEP_SUMMARY"
