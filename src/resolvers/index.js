@@ -1,4 +1,5 @@
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+const Resolver = ResolverModule.default || ResolverModule;
 import { kvsStore } from '../lib/store.js';
 import { jiraClient, confluenceClient } from '../lib/clients.js';
 import { runSweep } from '../lib/engine.js';
