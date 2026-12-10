@@ -98,6 +98,7 @@ const App = () => {
     finally { setBusy(false); }
   };
 
+  if (!state && error) return (<Stack space="space.200"><Heading size="medium">AfterSignal</Heading><SectionMessage appearance="error"><Text>{error}</Text></SectionMessage><Button appearance="primary" onClick={load}>Retry</Button></Stack>);
   if (!state) return <Spinner label="Loading AfterSignal" />;
 
   return (
