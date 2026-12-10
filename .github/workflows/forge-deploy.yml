@@ -89,8 +89,7 @@ jobs:
             echo "No real app.id in manifest.yml — registering the app."
             forge settings set usage-analytics false
             forge settings list || true
-            forge register "AfterSignal for Jira & Confluence" --personal -y --non-interactive \
-              || forge register "AfterSignal for Jira & Confluence" -y
+            forge register "AfterSignal for Jira & Confluence" -s cdea0486-dc58-4b73-9741-46d5b38d857a -y --non-interactive
             grep -E '^[[:space:]]*id:' manifest.yml
             echo "registered=true" >> "$GITHUB_OUTPUT"
           fi
