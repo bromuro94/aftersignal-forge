@@ -71,6 +71,8 @@ permissions:
     - read:confluence-props
     - write:confluence-props
     - read:confluence-user
+    - search:confluence
+    - read:confluence-content.summary
 app:
   runtime:
     name: nodejs24.x
