@@ -26,6 +26,7 @@ resolver.define('savePolicy', async ({ payload, context }) => {
   const policy = createPolicy({
     ...payload,
     ownerAccountId: payload.ownerAccountId || context.accountId,
+    ownerName: payload.ownerName || 'Ivan Ghisleni (owner)',
   });
   await kvsStore.savePolicy(policy);
   const audit = appendAudit(await kvsStore.getAudit(), {
@@ -85,6 +86,13 @@ resolver.define('demoAdvance', async ({ payload }) => {
   await kvsStore.saveAudit(audit);
   const summary = await runSweep({ store: kvsStore, jira: jiraClient, confluence: confluenceClient });
   return { policy: publicPolicy(await kvsStore.getPolicy(policy.id)), summary };
+});
+
+resolver.define('resetDemoData', async () => {
+  const policies = await kvsStore.listPolicies();
+  for (const p of policies) await kvsStore.deletePolicy(p.id);
+  await kvsStore.saveAudit([]);
+  return { ok: true, cleared: policies.length };
 });
 
 resolver.define('runSweepNow', async () => {
