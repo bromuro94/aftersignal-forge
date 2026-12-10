@@ -121,12 +121,12 @@ jobs:
           forge site provision --non-interactive || \
             echo "::warning::forge site provision not available/completed — continuing."
           if [ -n "$FORGE_SITE" ]; then
-            forge install --site "$FORGE_SITE" --product jira --environment production -y
-            forge install --site "$FORGE_SITE" --product confluence --environment production -y || \
+            forge install --site "$FORGE_SITE" --product jira --environment production --confirm-scopes --non-interactive
+            forge install --site "$FORGE_SITE" --product confluence --environment production --confirm-scopes --non-interactive || \
               echo "::warning::Confluence install failed (site may be Jira-only)."
           else
-            forge install --demo-site --product jira --environment production -y || \
-              echo "::warning::No FORGE_SITE variable and --demo-site install unavailable."
+            forge install --demo-site --product jira --environment production --confirm-scopes --non-interactive
+            forge install --demo-site --product confluence --environment production --confirm-scopes --non-interactive || echo "::warning::Confluence demo install failed."
           fi
 
       - name: Summary
