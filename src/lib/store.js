@@ -8,7 +8,7 @@ export const kvsStore = {
   async listPolicies() {
     const { results } = await kvs.query()
       .where('key', WhereConditions.beginsWith('policy:'))
-      .limit(100)
+      .limit(20)
       .getMany();
     return results.map((r) => r.value);
   },
