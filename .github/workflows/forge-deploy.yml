@@ -75,7 +75,9 @@ jobs:
       # remains the hard gate. Tighten once lint is clean.
       - name: Forge lint (non-fatal)
         continue-on-error: true
-        run: forge lint
+        run: |
+          forge settings set usage-analytics false
+          forge lint
 
       - name: Register app if manifest has no real app.id
         id: register
@@ -85,6 +87,8 @@ jobs:
             echo "registered=false" >> "$GITHUB_OUTPUT"
           else
             echo "No real app.id in manifest.yml — registering the app."
+            forge settings set usage-analytics false
+            forge settings list || true
             forge register "AfterSignal for Jira & Confluence" --personal -y --non-interactive \
               || forge register "AfterSignal for Jira & Confluence" -y
             grep -E '^[[:space:]]*id:' manifest.yml
@@ -105,7 +109,9 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Deploy to production
-        run: forge deploy -e production
+        run: |
+          forge settings set usage-analytics false
+          forge deploy -e production --non-interactive
 
       # Best effort: provision a demo site (if the CLI/account supports it)
       # and install on FORGE_SITE when configured. Never fails the deploy.
