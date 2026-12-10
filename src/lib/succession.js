@@ -154,10 +154,19 @@ export function hashString(str) {
   return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
 }
 
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().filter((k) => value[k] !== undefined)
+      .map((k) => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
 export function appendAudit(chain, entry, now = Date.now()) {
   const prevHash = chain.length ? chain[chain.length - 1].hash : 'genesis';
   const record = { ...entry, at: now, prevHash };
-  record.hash = hashString(prevHash + JSON.stringify({ ...record, hash: undefined }));
+  record.hash = hashString(prevHash + canonical({ ...record, hash: undefined }));
   return [...chain, record];
 }
 
@@ -165,8 +174,9 @@ export function verifyAuditChain(chain) {
   let prevHash = 'genesis';
   for (const record of chain) {
     if (record.prevHash !== prevHash) return false;
-    const expected = hashString(prevHash + JSON.stringify({ ...record, hash: undefined }));
-    if (expected !== record.hash) return false;
+    const expected = hashString(prevHash + canonical({ ...record, hash: undefined }));
+    const legacy = hashString(prevHash + JSON.stringify({ ...record, hash: undefined }));
+    if (expected !== record.hash && legacy !== record.hash) return false;
     prevHash = record.hash;
   }
   return true;
