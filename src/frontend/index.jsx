@@ -115,6 +115,7 @@ const App = () => {
         <PolicyCard key={p.id} policy={p} onAction={onAction} busy={busy} />
       ))}
       <CreatePolicy onAction={onAction} busy={busy} />
+      <Button appearance="subtle" isDisabled={busy} onClick={() => onAction('resetDemoData', {})}>Reset demo data</Button>
       <Heading size="small">Audit trail {state.auditValid ? '(hash chain valid ✓)' : '(CHAIN BROKEN ✗)'}</Heading>
       <DynamicTable
         head={{ cells: [
